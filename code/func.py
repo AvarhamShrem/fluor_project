@@ -4,28 +4,21 @@ from tqdm import tqdm
 import re
 
 def isfloat(item):
-
-    # A float is a float
-    if isinstance(item, float):
+    """Return True when ``item`` can be interpreted as a numeric value."""
+    # A float / int is already numeric.
+    if isinstance(item, (float, int, np.number)):
         return True
 
-    # Ints are okay
-    if isinstance(item, int):
-        return True
-
-   # Detect leading white-spaces
-    if len(item) != len(item.strip()):
-        return False
-
-    # Some strings can represent floats or ints ( i.e. a decimal )
+    # Strings that contain surrounding whitespace should be rejected.
     if isinstance(item, str):
-        # regex matching
-        int_pattern = re.compile("^[0-9]*$")
-        float_pattern = re.compile("^[0-9]*.[0-9]*$")
-        if float_pattern.match(item) or int_pattern.match(item):
-            return True
-        else:
+        if len(item) != len(item.strip()):
             return False
+
+        # Allow signed ints/floats with optional decimal part.
+        numeric_pattern = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
+        return bool(numeric_pattern.match(item))
+
+    return False
 
 
 
@@ -49,27 +42,20 @@ def unique_pd(series, condition=None, sort_values = True, sort_index=False):
 def find_and_replace_not_num_values(series, replace_to=0, inplace=False, astype=0, lops=False, list_values=False):
     '''find and replace values in series that are not numeric'''
     print(series.name)
-    list_str_unique_values = unique_pd(series[~series.fillna('ND').str.isnumeric()]).index.to_list()
-    list_for_comparison = []
-    count = 0
-    while len(list_str_unique_values) != list_for_comparison:
-        list_for_comparison = len(list_str_unique_values)
-        try:
-            for i in range(0, len(list_str_unique_values)):
-                # print(list_str_unique_values[i])
-                if isfloat(list_str_unique_values[i]) is True:
-                    list_str_unique_values.pop(i)
-        except :'list index out of range'
+    non_numeric_mask = ~series.fillna('ND').astype(str).str.isnumeric()
+    candidate_values = unique_pd(series[non_numeric_mask]).index.to_list()
+    list_str_unique_values = [value for value in candidate_values if not isfloat(value)]
+    count = 1 if candidate_values else 0
 
-        count += 1
-    series.replace(list_str_unique_values, replace_to, inplace=inplace)
+    result_series = series if inplace else series.copy()
+    result_series.replace(list_str_unique_values, replace_to, inplace=True)
     if astype is True:
-        series = series.astype('float64')
+        result_series = result_series.astype('float64')
     if lops is True:
         print(f'lops is: {count}')
     if list_values is True:
         print(f'list string unique values is: {list_str_unique_values}')
-    return series, list_str_unique_values
+    return result_series, list_str_unique_values
 
 
 
